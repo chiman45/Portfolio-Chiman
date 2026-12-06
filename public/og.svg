@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#fff"/>
+  <path d="M760 90h360v360l-70 70H690V160z" fill="#FF5722"/>
+  <g fill="none" stroke="#080808" stroke-opacity=".12">
+    <path d="M400 0v630M800 0v630M0 210h1200M0 420h1200"/>
+    <circle cx="300" cy="500" r="380"/>
+  </g>
+  <g fill="none" stroke="#080808" stroke-width="10">
+    <path d="M905 150 1010 198v118l-48 82H848l-48-82V198z" fill="#101010"/>
+    <path d="M836 250h138l-20 40H856z" fill="#FF5722" stroke="#FF5722"/>
+  </g>
+  <text x="70" y="300" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="74" fill="#080808">BUILDING</text>
+  <text x="70" y="380" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="74" fill="#080808">THE FUTURE,</text>
+  <text x="70" y="460" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="74" fill="#080808">ONE SYSTEM</text>
+  <text x="70" y="540" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="74" fill="#080808">AT A TIME.</text>
+  <text x="70" y="120" font-family="monospace" font-size="24" fill="#080808">CHIMAN ESDA — AI ENGINEER / DEVELOPER / FOUNDER</text>
+</svg>

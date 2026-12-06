@@ -1,0 +1,208 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #080808;
+  --color-paper: #ffffff;
+  --color-accent: #ff5722;
+  --color-fog: #f1f1f1;
+  --color-coal: #101010;
+  --color-line: rgb(8 8 8 / 0.09);
+  --color-line-dark: rgb(255 255 255 / 0.1);
+
+  --font-display: 'Unbounded Variable', 'Unbounded', 'Arial Black', system-ui, sans-serif;
+  --font-sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --ease-mech: cubic-bezier(0.7, 0, 0.2, 1);
+  --ease-out-mech: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --rail: 0px;
+  --nav-h: 56px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --rail: 56px;
+  }
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink) transparent;
+}
+body {
+  overflow-x: clip;
+  min-height: 100svh;
+}
+::selection {
+  background: var(--color-accent);
+  color: #fff;
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Custom cursor: hide the native one only when ours is mounted */
+@media (pointer: fine) {
+  html.has-cursor,
+  html.has-cursor * {
+    cursor: none !important;
+  }
+}
+
+/* ---------- Type ---------- */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+}
+@utility label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Chamfered industrial shapes (--c = cut size) ---------- */
+@utility chamfer {
+  clip-path: polygon(
+    var(--c, 24px) 0,
+    100% 0,
+    100% calc(100% - var(--c, 24px)),
+    calc(100% - var(--c, 24px)) 100%,
+    0 100%,
+    0 var(--c, 24px)
+  );
+}
+@utility chamfer-alt {
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--c, 24px)) 0,
+    100% var(--c, 24px),
+    100% 100%,
+    var(--c, 24px) 100%,
+    0 calc(100% - var(--c, 24px))
+  );
+}
+@utility chamfer-br {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c, 12px)), calc(100% - var(--c, 12px)) 100%, 0 100%);
+}
+
+/* Heading line mask */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.06em;
+  margin-block: -0.06em;
+}
+.line-mask > span {
+  display: block;
+  will-change: transform;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes dash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+@keyframes scroll-dot {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(260%);
+  }
+}
+@keyframes blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.2;
+  }
+}
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Manipulator illustration: joints pivot about their own centres (origins are in SVG user units). */
+@keyframes arm-j1 {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes arm-j2 {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-20deg); }
+}
+@keyframes arm-jaw-a {
+  0%, 30%, 100% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(14deg); }
+}
+@keyframes arm-jaw-b {
+  0%, 30%, 100% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-14deg); }
+}
+.arm-j1 {
+  transform-origin: 120px 260px;
+  animation: arm-j1 7s ease-in-out infinite;
+}
+.arm-j2 {
+  transform-origin: 170px 160px;
+  animation: arm-j2 5s ease-in-out infinite;
+}
+.arm-jaw-a {
+  transform-origin: 296px 118px;
+  animation: arm-jaw-a 3.5s ease-in-out infinite;
+}
+.arm-jaw-b {
+  transform-origin: 296px 118px;
+  animation: arm-jaw-b 3.5s ease-in-out infinite;
+}
+.anim-dash {
+  stroke-dasharray: 4 6;
+  animation: dash 2.4s linear infinite;
+}
+.anim-blink {
+  animation: blink 1.6s steps(1) infinite;
+}
+.anim-spin {
+  animation: spin-slow 24s linear infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
