@@ -26,6 +26,8 @@ export const stack: StackCategory[] = [
       t('LLMs', 'Prompting, tool use and integration of large language models.'),
       t('Vector Databases', 'Embedding storage and similarity search for retrieval.'),
       t('Agentic AI', 'Multi-step agents that plan, call tools and act.'),
+      t('LangChain', 'Composing LLM calls, tools and retrieval into pipelines.'),
+      t('LangGraph', 'Stateful, graph-based orchestration for multi-step agents.'),
     ],
   },
   {

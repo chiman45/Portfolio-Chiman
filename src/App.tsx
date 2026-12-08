@@ -34,8 +34,21 @@ export default function App() {
       <Cursor />
       <Nav ready={ready} />
       <main className="pl-(--rail)">
-        <Hero ready={ready} />
-        <About />
+        {/* The hero pins (desktop) only for as long as this wrapper lasts, i.e. while About slides over it. */}
+        <div className="relative">
+          <Hero ready={ready} />
+          <div className="relative z-10 bg-paper lg:shadow-[0_-30px_60px_-20px_rgb(8_8_8/0.35)]">
+            {/* leading edge of the incoming section */}
+            <div aria-hidden className="absolute inset-x-0 bottom-full hidden h-2 bg-accent lg:block" />
+            <div
+              aria-hidden
+              className="label absolute bottom-full right-[calc(var(--nav-h)+16px)] hidden bg-accent px-3 py-1.5 text-ink chamfer-alt [--c:8px] lg:block"
+            >
+              02 / About ↓
+            </div>
+            <About />
+          </div>
+        </div>
         <Projects />
         <Experience />
         <Stack />

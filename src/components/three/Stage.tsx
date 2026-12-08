@@ -9,13 +9,15 @@ interface StageProps {
   camera: { position: [number, number, number]; fov: number }
   /** Let the canvas receive pointer events (only the stack scene needs raycasting). */
   interactive?: boolean
+  /** Stop rendering even while on screen (e.g. the canvas is covered by another section). */
+  paused?: boolean
 }
 
 /**
  * Shared canvas wrapper: transparent background, capped pixel ratio, and a render loop that
  * only runs while the canvas is on screen (and renders on demand under reduced motion).
  */
-export function Stage({ children, className = '', camera, interactive = false }: StageProps) {
+export function Stage({ children, className = '', camera, interactive = false, paused = false }: StageProps) {
   const wrap = useRef<HTMLDivElement>(null)
   const inView = useInView(wrap, '15% 0px')
   const reduced = useReducedMotion()
@@ -24,7 +26,7 @@ export function Stage({ children, className = '', camera, interactive = false }:
   return (
     <div ref={wrap} className={className} style={{ pointerEvents: interactive ? 'auto' : 'none' }}>
       <Canvas
-        frameloop={!inView ? 'never' : reduced ? 'demand' : 'always'}
+        frameloop={!inView || paused ? 'never' : reduced ? 'demand' : 'always'}
         dpr={[1, mobile ? 1.5 : 2]}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ ...camera, near: 0.1, far: 50 }}

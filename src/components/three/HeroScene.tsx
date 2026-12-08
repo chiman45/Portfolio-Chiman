@@ -52,6 +52,50 @@ const TORSO: PartDef[] = [
   taper([0.66, 0.1, 0.5, 0.75, 0.8], [0, 1.17, 0], 'dark'), // collar
   box([0.72, 0.66, 0.26], [0, 0.86, -0.34], 'dark'), // power pack
   plate([0.44, 0.44, 0.06, 0.08], [0, 0.9, -0.49], 'gun'),
+
+  /* ---- detail pass ---- */
+  plate([0.14, 0.05, 0.02, 0.018], [0, 1.09, 0.365], 'orange'), // chest insignia
+  plate([0.08, 0.03, 0.02, 0.01], [0, 1.04, 0.37], 'steel'),
+  tor([0.158, 0.01], [0, 0.92, 0.425], 'dark'), // reactor bezel
+  taper([0.3, 0.1, 0.06, 0.8, 1], [0, 1.24, 0.22], 'gun', [-0.3, 0, 0]), // throat guard
+  plate([0.16, 0.12, 0.03, 0.03], [0, 0.13, 0.22], 'steel'), // waist buckle
+  box([0.07, 0.015, 0.02], [0, 0.13, 0.24], 'glow'),
+  box([0.66, 0.07, 0.06], [0, 0.07, 0.25], 'dark'), // front bumper
+  box([0.3, 0.012, 0.02], [0, 0.085, 0.285], 'steel'),
+  box([0.3, 0.012, 0.02], [0, 0.06, 0.285], 'steel'),
+  box([0.5, 0.04, 0.03], [0, 1.2, -0.48], 'steel'), // pack handle
+  box([0.34, 0.02, 0.02], [0, 0.78, -0.525], 'orange'),
+  ...[0, 1, 2, 3].map((i) => box([0.3, 0.016, 0.03], [0, 1.02 - i * 0.05, -0.525], 'steel')), // pack radiator
+  ...mirror([
+    // pectoral vent slats
+    box([0.17, 0.014, 0.02], [0.3, 0.985, 0.362], 'dark', [-0.2, 0.28, 0.08]),
+    box([0.17, 0.014, 0.02], [0.3, 0.955, 0.366], 'dark', [-0.2, 0.28, 0.08]),
+    box([0.17, 0.014, 0.02], [0.3, 0.925, 0.37], 'dark', [-0.2, 0.28, 0.08]),
+    cyl([0.02, 0.02, 0.03, 6], [0.47, 1.06, 0.31], 'steel', [PI / 2, 0, 0]), // armour bolts
+    cyl([0.02, 0.02, 0.03, 6], [0.15, 0.84, 0.36], 'steel', [PI / 2, 0, 0]),
+    box([0.1, 0.05, 0.03], [0.23, 0.07, 0.285], 'glow'), // headlights
+    box([0.12, 0.07, 0.02], [0.23, 0.07, 0.275], 'steel'),
+    cyl([0.016, 0.016, 0.36, 6], [0.2, 0.45, 0.21], 'rubber', [0.15, 0, -0.22]), // hydraulic lines
+    cyl([0.012, 0.012, 0.3, 6], [0.24, 0.42, 0.19], 'steel', [0.15, 0, -0.3]),
+    plate([0.26, 0.3, 0.04, 0.06], [0.36, -0.2, 0.2], 'gun', [0.15, 0.2, 0]), // hip skirts
+    box([0.18, 0.02, 0.02], [0.36, -0.1, 0.228], 'orange', [0.15, 0.2, 0]),
+    box([0.05, 0.34, 0.36], [0.53, -0.2, 0], 'gun', [0, 0, 0.12]),
+    box([0.02, 0.03, 0.2], [0.475, -0.5, 0.02], 'steel'), // thigh vents
+    box([0.02, 0.03, 0.2], [0.482, -0.57, 0.02], 'steel'),
+    box([0.02, 0.03, 0.2], [0.489, -0.64, 0.02], 'steel'),
+    // back-mounted wing binders: read as a silhouette behind the shoulders
+    plate([0.32, 0.86, 0.03, 0.09], [0.66, 1.16, -0.52], 'gun', [0.1, -0.45, -0.38]),
+    plate([0.07, 0.6, 0.04, 0.012], [0.66, 1.16, -0.52], 'orange', [0.1, -0.45, -0.38]),
+    box([0.02, 0.05, 0.02], [0.84, 1.52, -0.6], 'glow'),
+    cyl([0.03, 0.03, 0.36, 8], [0.46, 1.0, -0.47], 'steel', [0, 0, -1.0]), // wing strut
+    // thrusters
+    cyl([0.06, 0.095, 0.2, 10], [0.22, 0.6, -0.52], 'steel', [PI / 2, 0, 0]),
+    cyl([0.045, 0.045, 0.02, 10], [0.22, 0.6, -0.63], 'glow', [PI / 2, 0, 0]),
+    // stowed wheels: alt-mode hardware carried on the pack
+    cyl([0.19, 0.19, 0.11, 16], [0.47, 0.58, -0.34], 'rubber', [0, 0, PI / 2]),
+    cyl([0.1, 0.1, 0.13, 8], [0.475, 0.58, -0.34], 'steel', [0, 0, PI / 2]),
+    cyl([0.04, 0.04, 0.15, 8], [0.48, 0.58, -0.34], 'orange', [0, 0, PI / 2]),
+  ]),
 ]
 
 const HEAD: PartDef[] = [
@@ -73,6 +117,28 @@ const HEAD: PartDef[] = [
     box([0.15, 0.028, 0.5], [0.13, 0.535, -0.05], 'orange', [0, 0, -0.3]), // crest plates
     box([0.03, 0.2, 0.3], [0.2, 0.48, -0.3], 'gun', [0.5, 0, 0.15]), // rear fin
   ]),
+
+  /* ---- detail pass ---- */
+  box([0.34, 0.012, 0.03], [0, 0.356, 0.305], 'steel'), // visor frame
+  box([0.34, 0.012, 0.03], [0, 0.294, 0.305], 'steel'),
+  taper([0.05, 0.11, 0.05, 0.6, 1], [0, 0.225, 0.31], 'gun'), // nasal ridge
+  plate([0.16, 0.06, 0.02, 0.02], [0, 0.462, 0.212], 'orange', [-0.62, 0, 0]), // forehead plate
+  box([0.03, 0.02, 0.02], [0, 0.462, 0.226], 'glow', [-0.62, 0, 0]),
+  ...[0, 1, 2].map((i) => box([0.28, 0.02, 0.03], [0, 0.22 + i * 0.055, -0.395], 'steel')), // rear vents
+  box([0.05, 0.1, 0.26], [0, 0.5, -0.34], 'orange', [0.5, 0, 0]), // crest tail
+  ...mirror([
+    box([0.07, 0.012, 0.02], [0.105, 0.245, 0.305], 'steel'), // cheek vents
+    box([0.06, 0.012, 0.02], [0.1, 0.22, 0.305], 'steel'),
+    taper([0.07, 0.16, 0.14, 1.3, 1], [0.165, 0.075, 0.2], 'dark'), // mandibles
+    box([0.02, 0.1, 0.02], [0.115, 0.09, 0.275], 'steel', [0, 0, 0.2]),
+    tor([0.125, 0.012], [0.292, 0.3, -0.02], 'dark', [0, PI / 2, 0]), // ear ring
+    cyl([0.022, 0.022, 0.12, 8], [0.27, 0.3, -0.02], 'glow', [0, 0, PI / 2]),
+    plate([0.2, 0.12, 0.02, 0.03], [0.228, 0.42, 0.02], 'dark', [0, PI / 2, 0]), // temple panels
+    box([0.012, 0.02, 0.14], [0.238, 0.42, 0.02], 'orange'),
+    box([0.022, 0.03, 0.022], [0.315, 0.802, -0.152], 'glow'), // antenna tips
+    box([0.03, 0.12, 0.03], [0.28, 0.5, -0.09], 'steel', [-0.25, 0, -0.12]), // antenna mount
+    box([0.04, 0.03, 0.2], [0.2, 0.52, 0.02], 'gun', [0, 0, -0.3]), // crest rails
+  ]),
 ]
 
 /** Right arm, relative to the shoulder joint. The left arm is the same group mirrored. */
@@ -93,11 +159,28 @@ const ARM: PartDef[] = [
   taper([0.3, 0.6, 0.36, 0.78, 0.8], [0.24, -1.12, 0.08], 'gun', [-0.2, 0, 0]), // forearm
   box([0.31, 0.2, 0.05], [0.24, -1.05, 0.27], 'orange', [-0.2, 0, 0]),
   box([0.1, 0.5, 0.1], [0.36, -1.1, -0.05], 'dark', [-0.2, 0, 0]),
+
+  /* ---- detail pass ---- */
+  box([0.03, 0.1, 0.42], [0.34, 0.31, 0], 'gun', [0, 0, -0.2]), // pauldron fins
+  box([0.03, 0.07, 0.3], [0.14, 0.34, 0], 'gun', [0, 0, -0.2]),
+  ...[0, 1, 2].map((i) => box([0.2, 0.014, 0.02], [0.21, 0.07 - i * 0.045, 0.345], 'steel', [0.1, 0, -0.2])), // skirt vents
+  plate([0.56, 0.06, 0.05, 0.02], [0.2, -0.13, 0.31], 'gun', [0.1, 0, -0.2]), // skirt rim
+  tor([0.14, 0.018, PI], [0.03, -0.14, 0.08], 'rubber', [0, 0, -PI / 2]), // shoulder hose
+  box([0.2, 0.014, 0.02], [0.26, -0.3, 0.165], 'steel'), // upper-arm panel lines
+  box([0.2, 0.014, 0.02], [0.26, -0.36, 0.16], 'steel'),
+  box([0.1, 0.03, 0.02], [0.26, -0.5, 0.155], 'orange'),
+  box([0.02, 0.26, 0.2], [0.405, -0.4, 0], 'dark'), // outer arm plate
+  taper([0.2, 0.14, 0.1, 0.8, 1], [0.22, -0.74, 0.17], 'gun'), // elbow guard
+  cyl([0.045, 0.045, 0.52, 8], [0.43, -1.08, 0.12], 'steel', [-0.2, 0, 0]), // forearm barrel
+  cyl([0.03, 0.03, 0.04, 8], [0.43, -1.34, 0.065], 'glow', [-0.2, 0, 0]),
+  cyl([0.06, 0.06, 0.08, 8], [0.43, -0.92, 0.15], 'dark', [-0.2, 0, 0]),
+  box([0.31, 0.014, 0.05], [0.24, -1.2, 0.235], 'steel', [-0.2, 0, 0]), // forearm vents
+  box([0.31, 0.014, 0.05], [0.24, -1.26, 0.222], 'steel', [-0.2, 0, 0]),
 ]
 
 /** The arm that sits under the headline stays neutral so the blended type never crosses orange. */
-const ARM_PLAIN: PartDef[] = ARM.map((d, i) =>
-  i < 5 && (d.m === 'orange' || d.m === 'glow') ? { ...d, m: 'dark' as const } : d,
+const ARM_PLAIN: PartDef[] = ARM.map((d) =>
+  d.p[1] > -0.2 && (d.m === 'orange' || d.m === 'glow') ? { ...d, m: 'dark' as const } : d,
 )
 
 /* ---------- internals: hidden inside the armour until the unit is opened ---------- */
@@ -211,7 +294,8 @@ function Mech() {
     const t = state.clock.elapsedTime
     const rect = state.gl.domElement.getBoundingClientRect()
     // 0 while the hero fills the screen → 1 once it has scrolled away
-    const p = clamp(-rect.top / Math.max(rect.height, 1), 0, 1)
+    // (measured from page scroll, because the hero stays pinned while the next section slides over it)
+    const p = clamp(window.scrollY / Math.max(rect.height, 1), 0, 1)
     const target = armour.open ? 1 : 0
     open.current = reduced ? target : damp(open.current, target, 3.2, dt)
     const o = open.current
@@ -323,9 +407,9 @@ function Mech() {
   )
 }
 
-export default function HeroScene({ className }: { className?: string }) {
+export default function HeroScene({ className, paused }: { className?: string; paused?: boolean }) {
   return (
-    <Stage className={className} camera={{ position: [0, 1.28, 4.9], fov: 30 }} interactive>
+    <Stage className={className} camera={{ position: [0, 1.28, 4.9], fov: 30 }} interactive paused={paused}>
       <StudioLight />
       <Mech />
     </Stage>
