@@ -28,7 +28,7 @@ Requires Node 20 or newer.
 | **Projects** | Editorial case studies, each with an animated SVG illustration, a tilt-on-hover art panel, an expandable "case file" (problem, solution, highlights) and a GitHub button. |
 | **Experience** | Timeline whose spine fills as you scroll. |
 | **Stack** | A solar system of technologies: scrolling zooms the camera in and speeds up the orbits (scrolling up reverses them). Pick a category, then hover a node or chip to inspect it. |
-| **Contact** | A mechanical hand whose fingers open toward the cursor, social links and the contact form. |
+| **Contact** | A phone, tablet and laptop that transform into a mechanical hand (phone → fingers, tablet → palm, laptop → forearm). Click it to run the transformation again. The fingers open toward the cursor. Plus social links and the contact form. |
 
 Also: boot loader, custom cursor on desktop, full-screen menu, smooth scrolling and scroll-triggered reveals.
 

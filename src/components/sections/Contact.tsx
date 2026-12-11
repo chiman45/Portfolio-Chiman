@@ -100,6 +100,11 @@ export function Contact() {
               <HandScene className="absolute inset-0" />
             </LazyScene>
             <Annotation top="LINK-06" bottom="OPEN" className="absolute bottom-10 left-0 hidden lg:block" />
+            <p className="label pointer-events-none absolute left-0 top-2 text-ink/50" data-fade>
+              Phone + tablet + laptop → hand
+              <br />
+              [Click to transform again]
+            </p>
           </div>
 
           {/* orange panel */}
