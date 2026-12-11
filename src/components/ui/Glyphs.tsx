@@ -12,24 +12,22 @@ export function Arrow({ className = '', ...rest }: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Original mech-head emblem. `draw` makes strokes animatable via pathLength. */
+/**
+ * Reactor emblem: a ring holding an inverted triangle, braced to the ring by struts, with a lit core.
+ * `draw` makes strokes animatable via pathLength.
+ */
 export function Emblem({ className = '', draw = false }: { className?: string; draw?: boolean }) {
   const p = draw ? { pathLength: 1, 'data-stroke': '' } : {}
   return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="miter"
-      aria-hidden
-      className={className}
-    >
-      <path d="M24 5 39.5 12.5v17L32 43H16L8.5 29.5v-17z" {...p} />
-      <path d="M8.5 12.5 16 17M39.5 12.5 32 17" {...p} />
-      <path d="M24 31v12M19 35v8M29 35v8" {...p} />
-      <path d="M14 20h20l-3 6H17z" fill="currentColor" stroke="none" data-visor="" />
-      <path d="M24 5V1M33 8.5l2-4" {...p} />
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" aria-hidden className={className}>
+      <circle cx="24" cy="24" r="21" strokeWidth="3" {...p} />
+      <path d="M9.3 15.5h29.4L24 41z" {...p} />
+      {/* two struts from each side of the triangle out to the ring */}
+      {[0, 120, 240].map((a) => (
+        <path key={a} d="M19 15.5V4M29 15.5V4" transform={`rotate(${a} 24 24)`} {...p} />
+      ))}
+      <path d="M24 31.5V41" {...p} />
+      <path d="M17.5 20.25h13L24 31.5z" fill="currentColor" data-visor="" />
     </svg>
   )
 }

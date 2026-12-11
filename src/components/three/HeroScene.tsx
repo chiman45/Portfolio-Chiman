@@ -266,6 +266,52 @@ function Processor({ open }: { open: RefObject<number> }) {
   )
 }
 
+/** "CHIMAN" lettering across the visor, drawn to a texture in the site's display face. */
+function NamePlate() {
+  const invalidate = useThree((s) => s.invalidate)
+  const { texture, material } = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1024
+    canvas.height = 152
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 8
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false })
+    return { texture, material }
+  }, [])
+
+  useEffect(() => {
+    const font = '800 112px "Unbounded Variable", "Arial Black", sans-serif'
+    const draw = () => {
+      const canvas = texture.image as HTMLCanvasElement
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.font = font
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = '#0a0a0a'
+      ctx.fillText('CHIMAN', canvas.width / 2, canvas.height / 2 + 6, canvas.width - 60)
+      texture.needsUpdate = true
+      invalidate()
+    }
+    draw()
+    // redraw once the display face has loaded, so the plate never keeps the fallback font
+    document.fonts.load(font, 'CHIMAN').then(draw, () => {})
+    return () => {
+      texture.dispose()
+      material.dispose()
+    }
+  }, [texture, material, invalidate])
+
+  // a child of the visor, so it flickers and goes dark with it
+  return (
+    <mesh material={material} position={[0, 0, 0.0105]}>
+      <planeGeometry args={[0.28, 0.0416]} />
+    </mesh>
+  )
+}
+
 const BASE_YAW = -0.5
 const clamp = THREE.MathUtils.clamp
 const damp = THREE.MathUtils.damp
@@ -276,7 +322,7 @@ function Mech() {
   const armR = useRef<THREE.Group>(null)
   const armL = useRef<THREE.Group>(null)
   const visor = useRef<THREE.Mesh>(null)
-  const core = useRef<THREE.Mesh>(null)
+  const core = useRef<THREE.Group>(null)
   const halo = useRef<THREE.Group>(null)
   const explode = useRef(heroState.explode)
   const open = useRef(0)
@@ -384,15 +430,40 @@ function Mech() {
         <mesh material={hit} position={[0, 1.8, 0]} onClick={toggle}>
           <boxGeometry args={[0.8, 0.9, 0.8]} />
         </mesh>
-        <mesh ref={core} material={M.glow} position={[0, 0.92, 0.44]} rotation={[PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.062, 0.062, 0.02, 24]} />
-        </mesh>
+        {/* chest reactor: a lit disc behind a dark frame — inverted triangle, inner triangle and struts to the rim */}
+        <group ref={core} position={[0, 0.92, 0.44]}>
+          <mesh material={M.glow} rotation={[PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.136, 0.136, 0.016, 40]} />
+          </mesh>
+          <group position={[0, 0, 0.012]}>
+            {[0, 1, 2].map((i) => (
+              <group key={i} rotation={[0, 0, (i * 2 * PI) / 3]}>
+                <mesh material={M.dark} position={[0, 0.055, 0]}>
+                  <boxGeometry args={[0.2, 0.013, 0.012]} />
+                </mesh>
+                <mesh material={M.dark} position={[0, 0.025, 0]}>
+                  <boxGeometry args={[0.092, 0.011, 0.012]} />
+                </mesh>
+                <mesh material={M.dark} position={[0.036, 0.094, 0]}>
+                  <boxGeometry args={[0.012, 0.078, 0.012]} />
+                </mesh>
+                <mesh material={M.dark} position={[-0.036, 0.094, 0]}>
+                  <boxGeometry args={[0.012, 0.078, 0.012]} />
+                </mesh>
+              </group>
+            ))}
+            <mesh material={M.dark} position={[0, -0.08, 0]}>
+              <boxGeometry args={[0.012, 0.06, 0.012]} />
+            </mesh>
+          </group>
+        </group>
 
         <group ref={head} position={[0, 1.36, 0]} scale={1.2}>
           <Parts defs={HEAD} explode={explode} open={open} center={0.33} reach={0.42} />
           <Processor open={open} />
           <mesh ref={visor} material={M.glow} position={[0, 0.325, 0.303]}>
             <boxGeometry args={[0.3, 0.045, 0.02]} />
+            <NamePlate />
           </mesh>
         </group>
 
