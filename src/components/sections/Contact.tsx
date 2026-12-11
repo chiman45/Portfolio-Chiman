@@ -101,9 +101,9 @@ export function Contact() {
             </LazyScene>
             <Annotation top="LINK-06" bottom="OPEN" className="absolute bottom-10 left-0 hidden lg:block" />
             <p className="label pointer-events-none absolute left-0 top-2 text-ink/50" data-fade>
-              Phone + tablet + laptop → hand
+              Drag to rotate
               <br />
-              [Click to transform again]
+              [Double-click to rebuild]
             </p>
           </div>
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Stage, StudioLight } from './Stage'
@@ -11,15 +11,12 @@ const clamp = THREE.MathUtils.clamp
 const damp = THREE.MathUtils.damp
 
 /*
- * Mechanical hand reaching toward the contact panel — and how it gets built.
+ * Mechanical hand reaching toward the contact panel.
  *
- * It does not simply appear. Three everyday devices float in first: a phone, a tablet and a laptop.
- * They converge and transform, each becoming a different part of the hand:
- *   phone   → splits into five strips, which become the thumb and four fingers
- *   tablet  → becomes the palm
- *   laptop  → folds shut, stands on end and becomes the forearm
- * As the shells arrive in position they break up into the hand's mechanical parts, and the fingers
- * unfurl from a fist. `progress` (0 = devices, 1 = hand) drives the whole sequence.
+ * It is built the same way as the hero mech: a flat list of mechanical parts that start scattered and
+ * fly together into place (`progress` 0 = loose parts, 1 = assembled), after which the fingers unfurl
+ * from a fist. Once built it can be dragged to rotate freely about any axis, with a little inertia;
+ * double-click puts it back in its starting pose and replays the assembly.
  */
 
 const PALM: PartDef[] = [
@@ -61,15 +58,24 @@ const FINGERS: FingerDef[] = [
   { index: 4, position: [0.2, 0.55, 0], lengths: [0.24, 0.18, 0.14], width: 0.095, rotation: [0, 0, -0.1] },
 ]
 
-/* ---------- timeline helpers ---------- */
 const smooth = (a: number, b: number, x: number) => {
   const k = clamp((x - a) / (b - a), 0, 1)
   return k * k * (3 - 2 * k)
 }
-/** When device shells hand over to the real hand parts. */
-const swapAt = (t: number) => smooth(0.6, 0.8, t)
-/** When the fingers open out of a fist. */
-const unfurlAt = (t: number) => smooth(0.76, 1, t)
+/** Seconds for the parts to assemble and the fingers to open. */
+const DURATION = 3
+/** Seconds the loose parts drift before they start to assemble. */
+const HOLD = 0.7
+/** Radians of rotation per pixel dragged. */
+const DRAG_SPEED = 0.0075
+/** Starting orientation: palm toward the viewer, leaning in to the contact panel. */
+const HOME = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.35, -0.35))
+
+/** Deterministic pseudo-random 0..1, so every finger scatters the same way each time. */
+const hash = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
 
 function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<number[]>; progress: RefObject<number> }) {
   const outer = useRef<THREE.Group>(null)
@@ -77,15 +83,30 @@ function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<numbe
   const j1 = useRef<THREE.Group>(null)
   const j2 = useRef<THREE.Group>(null)
   const M = mats()
-  const { lengths, width } = def
+  const { lengths, width, index } = def
+  // where this finger drifts before assembly, and how it tumbles on the way in
+  const scatter = useMemo(
+    () => ({
+      offset: new THREE.Vector3(def.position[0] * 1.2 + (hash(index) - 0.5) * 0.3, 0.12 + hash(index + 9) * 0.22, (hash(index + 5) - 0.5) * 0.9),
+      spin: new THREE.Vector3((hash(index + 2) - 0.5) * 3, (hash(index + 3) - 0.5) * 3, (hash(index + 4) - 0.5) * 3),
+    }),
+    [def, index],
+  )
 
   useFrame(() => {
-    const c = pose.current[def.index] ?? 0
+    const c = pose.current[index] ?? 0
     if (j0.current) j0.current.rotation.x = c * 0.9
     if (j1.current) j1.current.rotation.x = c * 1.2
     if (j2.current) j2.current.rotation.x = c * 0.9
-    // each finger grows out of its own knuckle as the phone strip hands over to it
-    if (outer.current) outer.current.scale.setScalar(Math.max(swapAt(progress.current), 0.001))
+    // fingers arrive one after another, after the palm has started to come together
+    const k = 1 - smooth(0.12 + index * 0.05, 0.62 + index * 0.05, progress.current)
+    const g = outer.current
+    if (!g) return
+    g.position.set(def.position[0] + scatter.offset.x * k, def.position[1] + scatter.offset.y * k, def.position[2] + scatter.offset.z * k)
+    g.rotation.set(def.rotation[0] + scatter.spin.x * k, def.rotation[1] + scatter.spin.y * k, def.rotation[2] + scatter.spin.z * k)
+    // the three segments travel apart and click together at the knuckles
+    if (j1.current) j1.current.position.y = lengths[0] + k * 0.12
+    if (j2.current) j2.current.position.y = lengths[1] + k * 0.12
   })
 
   const seg = (len: number, w: number, tip = false) => (
@@ -117,196 +138,109 @@ function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<numbe
   )
 }
 
-/* ---------- the three devices ---------- */
-const STRIP_W = 0.084
-const PHONE_H = 0.8
-
-/** One of the five vertical strips the phone is built from. */
-const phoneStrip = (i: number): PartDef[] => [
-  box([STRIP_W - 0.002, PHONE_H, 0.04], [0, 0, 0], 'gun'),
-  box([STRIP_W, PHONE_H - 0.1, 0.006], [0, 0, 0.021], 'dark'), // screen
-  box([STRIP_W, 0.025, 0.008], [0, 0.26 - (i % 3) * 0.09, 0.025], i % 2 ? 'steel' : 'glow'), // UI rows
-  box([STRIP_W, 0.018, 0.008], [0, 0.02 - ((i + 1) % 3) * 0.08, 0.025], 'steel'),
-  ...(i === 2 ? [box([STRIP_W, 0.07, 0.008], [0, -0.26, 0.025], 'orange')] : []),
-  ...(i === 4 ? [cyl([0.022, 0.022, 0.012, 12], [0, 0.33, -0.024], 'steel', [PI / 2, 0, 0])] : []), // camera
-]
-
-const TABLET: PartDef[] = [
-  box([0.7, 0.9, 0.04], [0, 0, 0], 'gun'),
-  box([0.62, 0.82, 0.006], [0, 0, 0.021], 'dark'), // screen
-  box([0.4, 0.03, 0.008], [-0.08, 0.3, 0.025], 'glow'),
-  box([0.28, 0.02, 0.008], [-0.14, 0.23, 0.025], 'steel'),
-  plate([0.5, 0.3, 0.008, 0.04], [0, 0.0, 0.025], 'orange'),
-  box([0.22, 0.02, 0.008], [-0.14, -0.24, 0.025], 'steel'),
-  box([0.34, 0.02, 0.008], [-0.08, -0.3, 0.025], 'steel'),
-  cyl([0.02, 0.02, 0.01, 12], [0, 0.425, 0.021], 'steel', [PI / 2, 0, 0]),
-]
-
-const LAPTOP_BASE: PartDef[] = [
-  box([1.1, 0.05, 0.7], [0, 0, 0], 'gun'),
-  box([0.94, 0.008, 0.36], [0, 0.028, -0.1], 'dark'), // keyboard well
-  ...[0, 1, 2, 3].map((i) => box([0.88, 0.012, 0.055], [0, 0.034, -0.23 + i * 0.085], 'steel')), // key rows
-  box([0.3, 0.008, 0.17], [0, 0.028, 0.22], 'steel'), // trackpad
-  box([0.12, 0.012, 0.012], [0.42, 0.03, 0.3], 'glow'), // status light
-]
-/** Lid, modelled standing up from the hinge so it can fold forward onto the base. */
-const LAPTOP_LID: PartDef[] = [
-  box([1.1, 0.7, 0.03], [0, 0.35, 0], 'gun'),
-  box([1.0, 0.6, 0.006], [0, 0.36, 0.016], 'dark'), // display
-  box([0.5, 0.025, 0.008], [-0.2, 0.56, 0.02], 'glow'),
-  box([0.34, 0.02, 0.008], [-0.28, 0.48, 0.02], 'steel'),
-  box([0.56, 0.02, 0.008], [-0.17, 0.42, 0.02], 'steel'),
-  box([0.26, 0.02, 0.008], [-0.32, 0.36, 0.02], 'orange'),
-  box([0.44, 0.02, 0.008], [-0.23, 0.3, 0.02], 'steel'),
-  box([0.3, 0.02, 0.008], [-0.3, 0.24, 0.02], 'steel'),
-  plate([0.26, 0.26, 0.008, 0.04], [0.3, 0.38, 0.02], 'orange'),
-  cyl([0.03, 0.03, 0.9, 8], [0, 0, 0], 'steel', [0, 0, PI / 2]), // hinge
-]
-
-interface Pose {
-  p: V3
-  r: V3
-  s: V3 | number
-}
-const vec = (s: V3 | number) => (typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s))
-
-/**
- * A device shell that travels from where the device floats (`from`) to the hand part it becomes (`to`),
- * then shrinks away as the real mechanical parts take over.
- */
-function Shell({
-  from,
-  to,
-  delay,
-  phase = 0,
-  progress,
-  children,
-}: {
-  from: Pose
-  to: Pose
-  delay: number
-  /** Offset of the idle float, so separate devices bob out of step (strips of one device share it). */
-  phase?: number
-  progress: RefObject<number>
-  children: ReactNode
-}) {
-  const ref = useRef<THREE.Group>(null)
-  const k = useMemo(
-    () => ({
-      p0: new THREE.Vector3(...from.p),
-      p1: new THREE.Vector3(...to.p),
-      q0: new THREE.Quaternion().setFromEuler(new THREE.Euler(...from.r)),
-      q1: new THREE.Quaternion().setFromEuler(new THREE.Euler(...to.r)),
-      s0: vec(from.s),
-      s1: vec(to.s),
-    }),
-    [from, to],
-  )
-
-  useFrame(({ clock }) => {
-    const g = ref.current
-    if (!g) return
-    const t = progress.current
-    const move = smooth(delay, delay + 0.5, t)
-    const swap = swapAt(t)
-    g.visible = swap < 0.995
-    if (!g.visible) return
-    g.position.lerpVectors(k.p0, k.p1, move)
-    // idle float while it is still a device
-    g.position.y += Math.sin(clock.elapsedTime * 0.9 + phase) * 0.03 * (1 - move)
-    g.quaternion.slerpQuaternions(k.q0, k.q1, move)
-    g.scale.lerpVectors(k.s0, k.s1, move).multiplyScalar(1 - swap)
-  })
-
-  return <group ref={ref}>{children}</group>
-}
-
-function Laptop({ progress }: { progress: RefObject<number> }) {
-  const lid = useRef<THREE.Group>(null)
-  useFrame(() => {
-    // open and leaning back → folded flat onto the keyboard
-    if (lid.current) lid.current.rotation.x = THREE.MathUtils.lerp(-0.35, PI / 2, smooth(0, 0.3, progress.current))
-  })
-  return (
-    <>
-      <Parts defs={LAPTOP_BASE} />
-      <group ref={lid} position={[0, 0.025, -0.35]}>
-        <Parts defs={LAPTOP_LID} />
-      </group>
-    </>
-  )
-}
-
-/* Where each device floats before the transformation, and what it turns into. */
-const PHONE_FROM: Pose = { p: [-0.82, 0.58, 0], r: [0, 0.25, 0.06], s: 0.9 }
-const TABLET_FROM: Pose = { p: [0.1, 0.56, 0], r: [0, -0.3, -0.06], s: 0.72 }
-const TABLET_TO: Pose = { p: [0, 0.28, 0], r: [0, 0, 0], s: [0.71, 0.62, 4] }
-const LAPTOP_FROM: Pose = { p: [-0.34, -0.5, 0], r: [0.5, -0.35, 0], s: 0.66 }
-const LAPTOP_TO: Pose = { p: [0, -0.9, 0], r: [0, 0, PI / 2], s: [0.9, 4, 0.43] }
-
-/** Each phone strip starts in its slot in the phone and ends lying along one finger. */
-const STRIPS = FINGERS.map((f, i) => {
-  const length = f.lengths[0] + f.lengths[1] + f.lengths[2]
-  const centre = new THREE.Vector3(0, length / 2, 0).applyEuler(new THREE.Euler(...f.rotation))
-  return {
-    defs: phoneStrip(i),
-    from: {
-      p: new THREE.Vector3((i - 2) * STRIP_W * 0.9, 0, 0)
-        .applyEuler(new THREE.Euler(...PHONE_FROM.r))
-        .add(new THREE.Vector3(...PHONE_FROM.p))
-        .toArray() as V3,
-      r: PHONE_FROM.r,
-      s: PHONE_FROM.s,
-    },
-    to: {
-      p: [f.position[0] + centre.x, f.position[1] + centre.y, f.position[2] + centre.z] as V3,
-      r: f.rotation,
-      s: [f.width / STRIP_W, length / PHONE_H, (f.width * 0.9) / 0.04] as V3,
-    },
-    delay: 0.08 + i * 0.02,
-  }
-})
-
-/** Seconds for a full transformation. */
-const DURATION = 3.4
-/** Seconds the devices are left on show before the first transformation starts. */
-const HOLD = 1.1
-
 function Hand() {
   const root = useRef<THREE.Group>(null)
-  const hand = useRef<THREE.Group>(null)
+  const spin = useRef<THREE.Group>(null)
   const curls = useRef<number[]>([0.15, 0.15, 0.15, 0.15, 0.15])
   const pose = useRef<number[]>([1.4, 1.4, 1.4, 1.4, 1.4])
   const progress = useRef(0)
-  const explode = useRef(0.5)
-  const goal = useRef(0) // 0 = devices, 1 = hand
+  const explode = useRef(1)
   const started = useRef(false)
   const hold = useRef(HOLD)
+  /** Drag state: pointer position, pending rotation (px) and whether a reset is in flight. */
+  const drag = useRef({ active: false, x: 0, y: 0, vx: 0, vy: 0, homing: false })
   const reduced = useReducedMotion()
   const fine = useFinePointer()
+  const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
-  const hit = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), [])
+
+  // drag anywhere on the canvas to turn the hand; double-click to reset and rebuild
+  useEffect(() => {
+    const el = gl.domElement
+    const d = drag.current
+    el.style.cursor = 'grab'
+    el.style.touchAction = 'pan-y' // vertical swipes still scroll the page on touch screens
+    const down = (e: PointerEvent) => {
+      d.active = true
+      d.homing = false
+      d.x = e.clientX
+      d.y = e.clientY
+      d.vx = d.vy = 0
+      el.setPointerCapture(e.pointerId)
+      el.style.cursor = 'grabbing'
+    }
+    const move = (e: PointerEvent) => {
+      if (!d.active) return
+      d.vx += e.clientX - d.x
+      d.vy += e.clientY - d.y
+      d.x = e.clientX
+      d.y = e.clientY
+      invalidate()
+    }
+    const up = (e: PointerEvent) => {
+      if (!d.active) return
+      d.active = false
+      el.style.cursor = 'grab'
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+    }
+    const reset = () => {
+      d.homing = true
+      d.vx = d.vy = 0
+      progress.current = 0
+      hold.current = 0.25
+      invalidate()
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+    el.addEventListener('dblclick', reset)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      el.removeEventListener('dblclick', reset)
+    }
+  }, [gl, invalidate])
+
+  const scratch = useMemo(() => ({ q: new THREE.Quaternion(), axis: new THREE.Vector3() }), [])
 
   useFrame((state, dt) => {
-    if (!root.current) return
+    if (!root.current || !spin.current) return
     const t = state.clock.elapsedTime
     const rect = state.gl.domElement.getBoundingClientRect()
+    const d = drag.current
 
     // the build starts by itself the first time the scene is properly on screen
-    if (!started.current && rect.top < window.innerHeight * 0.62) {
-      started.current = true
-      goal.current = 1
-    }
-    if (reduced) progress.current = started.current ? goal.current : 1
+    if (!started.current && rect.top < window.innerHeight * 0.62) started.current = true
+    if (reduced) progress.current = 1
     else if (started.current && hold.current > 0) hold.current -= dt
-    else progress.current = clamp(progress.current + ((goal.current > progress.current ? 1 : -1) * dt) / DURATION, 0, 1)
-    if (Math.abs(progress.current - goal.current) < 1e-3) progress.current = goal.current
+    else if (started.current) progress.current = Math.min(1, progress.current + dt / DURATION)
 
     const p = progress.current
-    const swap = swapAt(p)
-    const built = unfurlAt(p)
-    explode.current = (1 - swap) * 0.28
-    if (hand.current) hand.current.visible = swap > 0.004
+    // parts fly in fast and settle slowly
+    explode.current = Math.pow(1 - smooth(0, 0.7, p), 2) * 0.5
+    const built = smooth(0.7, 1, p)
+
+    /* --- free rotation: screen-space drag turns the hand about the matching world axis --- */
+    const s = spin.current
+    if (d.homing) {
+      s.quaternion.slerp(HOME, 1 - Math.exp(-6 * dt))
+      if (s.quaternion.angleTo(HOME) < 0.002) d.homing = false
+    } else if (Math.abs(d.vx) + Math.abs(d.vy) > 0.01) {
+      // while dragging, spend everything the pointer moved; afterwards let it coast to a stop
+      const use = d.active || reduced ? 1 : Math.min(1, dt * 60 * 0.08)
+      const mx = d.vx * use
+      const my = d.vy * use
+      const len = Math.hypot(mx, my)
+      scratch.axis.set(my / len, mx / len, 0)
+      scratch.q.setFromAxisAngle(scratch.axis, len * DRAG_SPEED)
+      s.quaternion.premultiply(scratch.q).normalize()
+      d.vx -= mx
+      d.vy -= my
+      if (d.active || reduced) d.vx = d.vy = 0
+    }
 
     let tx = Math.sin(t * 0.4) * 0.4
     let ty = Math.sin(t * 0.3) * 0.2
@@ -319,19 +253,17 @@ function Hand() {
       // fingers open as the cursor comes closer
       reach = clamp(1.2 - Math.hypot(dx, dy), 0, 1)
     }
-    if (reduced) {
+    if (reduced || d.active) {
       tx = 0
       ty = 0
-      reach = 0.6
     }
+    if (reduced) reach = 0.6
 
-    // the devices face the camera; the finished hand takes its reaching pose and follows the cursor
-    const turn = smooth(0.35, 0.9, p)
+    // a slight lean toward the cursor on top of whatever orientation the visitor has set
     const r = root.current
-    r.rotation.y = damp(r.rotation.y, (0.35 + tx * 0.45) * turn + tx * 0.08 * (1 - turn), 3, dt)
-    r.rotation.x = damp(r.rotation.x, (0.1 + ty * 0.25) * turn, 3, dt)
-    r.rotation.z = damp(r.rotation.z, (-0.35 - tx * 0.12) * turn, 3, dt)
-    r.position.y = reduced ? 0 : Math.sin(t * 0.8) * 0.03 * turn
+    r.rotation.y = damp(r.rotation.y, tx * 0.18, 3, dt)
+    r.rotation.x = damp(r.rotation.x, ty * 0.12, 3, dt)
+    r.position.y = reduced ? 0 : Math.sin(t * 0.8) * 0.03
 
     for (let i = 0; i < 5; i++) {
       const wave = reduced ? 0 : Math.sin(t * 1.4 - i * 0.55) * 0.08
@@ -343,41 +275,17 @@ function Hand() {
     }
   })
 
-  const toggle = (e: { stopPropagation: () => void }) => {
-    e.stopPropagation()
-    started.current = true
-    hold.current = 0
-    goal.current = goal.current > 0.5 ? 0 : 1
-    invalidate()
-  }
-
   return (
     <group ref={root}>
-      {/* device shells */}
-      {STRIPS.map((s, i) => (
-        <Shell key={i} from={s.from} to={s.to} delay={s.delay} progress={progress}>
-          <Parts defs={s.defs} />
-        </Shell>
-      ))}
-      <Shell from={TABLET_FROM} to={TABLET_TO} delay={0.05} phase={2.1} progress={progress}>
-        <Parts defs={TABLET} />
-      </Shell>
-      <Shell from={LAPTOP_FROM} to={LAPTOP_TO} delay={0} phase={4.2} progress={progress}>
-        <Laptop progress={progress} />
-      </Shell>
-
-      {/* the hand they become */}
-      <group ref={hand} visible={false}>
-        <Parts defs={PALM} explode={explode} />
-        {FINGERS.map((f) => (
-          <Finger key={f.index} def={f} pose={pose} progress={progress} />
-        ))}
+      <group ref={spin} quaternion={HOME}>
+        {/* pivot near the wrist-to-fingertip midpoint so it turns about its own centre */}
+        <group position={[0, -0.1, 0]}>
+          <Parts defs={PALM} explode={explode} />
+          {FINGERS.map((f) => (
+            <Finger key={f.index} def={f} pose={pose} progress={progress} />
+          ))}
+        </group>
       </group>
-
-      {/* click anywhere on the build to run it backwards / forwards again */}
-      <mesh material={hit} onClick={toggle}>
-        <boxGeometry args={[2.6, 3.2, 0.6]} />
-      </mesh>
     </group>
   )
 }
