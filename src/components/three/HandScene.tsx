@@ -15,8 +15,9 @@ const damp = THREE.MathUtils.damp
  *
  * It is built the same way as the hero mech: a flat list of mechanical parts that start scattered and
  * fly together into place (`progress` 0 = loose parts, 1 = assembled), after which the fingers unfurl
- * from a fist. Once built it can be dragged to rotate freely about any axis, with a little inertia;
- * double-click puts it back in its starting pose and replays the assembly.
+ * from a fist. Once built it can be dragged to rotate freely about any axis, with a little inertia.
+ * Clicking it opens it up like the hero mech: the armour slides apart, the fingers come off their
+ * knuckles in segments, and the inner frame, tendons and power core show. Click again to close it.
  */
 
 const PALM: PartDef[] = [
@@ -37,6 +38,18 @@ const PALM: PartDef[] = [
   plate([0.24, 0.7, 0.04, 0.06], [0, -0.86, 0.17], 'dark'),
   box([0.04, 0.6, 0.02], [0, -0.86, 0.2], 'orange'),
   cyl([0.19, 0.19, 0.08, 12], [0, -0.42, 0], 'steel'),
+]
+
+/** What is under the armour: palm core mount, forearm bone and power cells. */
+const FRAME: PartDef[] = [
+  box([0.3, 0.36, 0.05], [0, 0.3, 0], 'steel'), // palm chassis
+  box([0.36, 0.03, 0.07], [0, 0.5, 0], 'dark'), // knuckle rail
+  ...[-0.21, -0.07, 0.07, 0.2].map((x) => cyl([0.014, 0.014, 0.4, 6], [x * 0.7, 0.3, -0.035], 'rubber')), // tendon runs
+  cyl([0.045, 0.045, 0.94, 10], [0, -0.9, 0], 'steel'), // forearm bone
+  cyl([0.075, 0.075, 0.2, 10], [0, -0.66, 0], 'orange'), // power cells
+  cyl([0.075, 0.075, 0.2, 10], [0, -1.12, 0], 'orange'),
+  cyl([0.085, 0.085, 0.03, 10], [0, -0.89, 0], 'dark'),
+  box([0.2, 0.02, 0.2], [0, -0.42, 0], 'dark'),
 ]
 
 type V3 = [number, number, number]
@@ -77,7 +90,17 @@ const hash = (n: number) => {
   return x - Math.floor(x)
 }
 
-function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<number[]>; progress: RefObject<number> }) {
+function Finger({
+  def,
+  pose,
+  progress,
+  open,
+}: {
+  def: FingerDef
+  pose: RefObject<number[]>
+  progress: RefObject<number>
+  open: RefObject<number>
+}) {
   const outer = useRef<THREE.Group>(null)
   const j0 = useRef<THREE.Group>(null)
   const j1 = useRef<THREE.Group>(null)
@@ -88,6 +111,8 @@ function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<numbe
   const scatter = useMemo(
     () => ({
       offset: new THREE.Vector3(def.position[0] * 1.2 + (hash(index) - 0.5) * 0.3, 0.12 + hash(index + 9) * 0.22, (hash(index + 5) - 0.5) * 0.9),
+      // the way the finger points, used to pull it off its knuckle when the hand is opened
+      dir: new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...def.rotation)),
       spin: new THREE.Vector3((hash(index + 2) - 0.5) * 3, (hash(index + 3) - 0.5) * 3, (hash(index + 4) - 0.5) * 3),
     }),
     [def, index],
@@ -102,15 +127,25 @@ function Finger({ def, pose, progress }: { def: FingerDef; pose: RefObject<numbe
     const k = 1 - smooth(0.12 + index * 0.05, 0.62 + index * 0.05, progress.current)
     const g = outer.current
     if (!g) return
-    g.position.set(def.position[0] + scatter.offset.x * k, def.position[1] + scatter.offset.y * k, def.position[2] + scatter.offset.z * k)
+    const o = open.current
+    const lift = o * 0.17
+    g.position.set(
+      def.position[0] + scatter.offset.x * k + scatter.dir.x * lift + def.position[0] * o * 0.45,
+      def.position[1] + scatter.offset.y * k + scatter.dir.y * lift,
+      def.position[2] + scatter.offset.z * k + scatter.dir.z * lift,
+    )
     g.rotation.set(def.rotation[0] + scatter.spin.x * k, def.rotation[1] + scatter.spin.y * k, def.rotation[2] + scatter.spin.z * k)
     // the three segments travel apart and click together at the knuckles
-    if (j1.current) j1.current.position.y = lengths[0] + k * 0.12
-    if (j2.current) j2.current.position.y = lengths[1] + k * 0.12
+    if (j1.current) j1.current.position.y = lengths[0] + k * 0.12 + o * 0.1
+    if (j2.current) j2.current.position.y = lengths[1] + k * 0.12 + o * 0.1
   })
 
   const seg = (len: number, w: number, tip = false) => (
     <>
+      {/* tendon: hidden inside the segments until they separate */}
+      <mesh material={M.glow} position={[0, len * 0.25 - 0.09, 0]}>
+        <cylinderGeometry args={[0.013, 0.013, len * 0.5 + 0.18, 6]} />
+      </mesh>
       <mesh material={M.steel} rotation={[0, 0, PI / 2]}>
         <cylinderGeometry args={[w * 0.55, w * 0.55, w * 1.15, 10]} />
       </mesh>
@@ -147,14 +182,19 @@ function Hand() {
   const explode = useRef(1)
   const started = useRef(false)
   const hold = useRef(HOLD)
+  /** Armour open amount (0 closed → 1 open) and where it is heading. */
+  const open = useRef(0)
+  const opened = useRef(false)
+  const coreRef = useRef<THREE.Mesh>(null)
+  const M = mats()
   /** Drag state: pointer position, pending rotation (px) and whether a reset is in flight. */
-  const drag = useRef({ active: false, x: 0, y: 0, vx: 0, vy: 0, homing: false })
+  const drag = useRef({ active: false, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, t: 0 })
   const reduced = useReducedMotion()
   const fine = useFinePointer()
   const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
 
-  // drag anywhere on the canvas to turn the hand; double-click to reset and rebuild
+  // drag anywhere on the canvas to turn the hand; a click (press and release without moving) opens or closes it
   useEffect(() => {
     const el = gl.domElement
     const d = drag.current
@@ -162,9 +202,9 @@ function Hand() {
     el.style.touchAction = 'pan-y' // vertical swipes still scroll the page on touch screens
     const down = (e: PointerEvent) => {
       d.active = true
-      d.homing = false
-      d.x = e.clientX
-      d.y = e.clientY
+      d.x = d.sx = e.clientX
+      d.y = d.sy = e.clientY
+      d.t = performance.now()
       d.vx = d.vy = 0
       el.setPointerCapture(e.pointerId)
       el.style.cursor = 'grabbing'
@@ -182,25 +222,21 @@ function Hand() {
       d.active = false
       el.style.cursor = 'grab'
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
-    }
-    const reset = () => {
-      d.homing = true
-      d.vx = d.vy = 0
-      progress.current = 0
-      hold.current = 0.25
-      invalidate()
+      const still = Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6 && performance.now() - d.t < 500
+      if (e.type === 'pointerup' && still && progress.current >= 1) {
+        opened.current = !opened.current
+        invalidate()
+      }
     }
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
-    el.addEventListener('dblclick', reset)
     return () => {
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
-      el.removeEventListener('dblclick', reset)
     }
   }, [gl, invalidate])
 
@@ -222,13 +258,19 @@ function Hand() {
     // parts fly in fast and settle slowly
     explode.current = Math.pow(1 - smooth(0, 0.7, p), 2) * 0.5
     const built = smooth(0.7, 1, p)
+    const goal = opened.current ? 1 : 0
+    open.current = reduced ? goal : damp(open.current, goal, 3.4, dt)
+    if (Math.abs(open.current - goal) < 1e-3) open.current = goal
+    const o = open.current
+    if (coreRef.current) {
+      coreRef.current.rotation.y += dt * (0.8 + o * 2.5)
+      coreRef.current.rotation.x += dt * 0.4
+      coreRef.current.scale.setScalar(1 + o * 0.6 + (reduced ? 0 : Math.sin(t * 3) * 0.06))
+    }
 
     /* --- free rotation: screen-space drag turns the hand about the matching world axis --- */
     const s = spin.current
-    if (d.homing) {
-      s.quaternion.slerp(HOME, 1 - Math.exp(-6 * dt))
-      if (s.quaternion.angleTo(HOME) < 0.002) d.homing = false
-    } else if (Math.abs(d.vx) + Math.abs(d.vy) > 0.01) {
+    if (Math.abs(d.vx) + Math.abs(d.vy) > 0.01) {
       // while dragging, spend everything the pointer moved; afterwards let it coast to a stop
       const use = d.active || reduced ? 1 : Math.min(1, dt * 60 * 0.08)
       const mx = d.vx * use
@@ -267,7 +309,7 @@ function Hand() {
 
     for (let i = 0; i < 5; i++) {
       const wave = reduced ? 0 : Math.sin(t * 1.4 - i * 0.55) * 0.08
-      const target = 0.55 - reach * 0.45 + wave
+      const target = (0.55 - reach * 0.45 + wave) * (1 - o * 0.8)
       curls.current[i] = reduced ? target : damp(curls.current[i], target, 5, dt)
       // closed fist until the hand is built, opening finger by finger
       const open = smooth(i * 0.08, 0.6 + i * 0.08, built)
@@ -280,9 +322,13 @@ function Hand() {
       <group ref={spin} quaternion={HOME}>
         {/* pivot near the wrist-to-fingertip midpoint so it turns about its own centre */}
         <group position={[0, -0.1, 0]}>
-          <Parts defs={PALM} explode={explode} />
+          <Parts defs={PALM} explode={explode} open={open} center={-0.25} reach={0.42} />
+          <Parts defs={FRAME} />
+          <mesh ref={coreRef} material={M.glow} position={[0, 0.3, 0]}>
+            <icosahedronGeometry args={[0.055, 0]} />
+          </mesh>
           {FINGERS.map((f) => (
-            <Finger key={f.index} def={f} pose={pose} progress={progress} />
+            <Finger key={f.index} def={f} pose={pose} progress={progress} open={open} />
           ))}
         </group>
       </group>

@@ -103,7 +103,7 @@ export function Contact() {
             <p className="label pointer-events-none absolute left-0 top-2 text-ink/50" data-fade>
               Drag to rotate
               <br />
-              [Double-click to rebuild]
+              [Click to open]
             </p>
           </div>
 
