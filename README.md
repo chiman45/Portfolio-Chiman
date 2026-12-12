@@ -78,14 +78,24 @@ To give a project its own illustration, add a key to `ArtKey` in `projects.ts` a
 
 ## Contact form
 
-With no configuration, submitting opens the visitor's mail app with the message pre-filled.
-To post to a backend instead (Formspree, Web3Forms, your own API), create `.env.local`:
+The form sends mail through [EmailJS](https://www.emailjs.com) (free tier: 200 emails a month, and each
+submission uses two). Each message is emailed to you, and the sender gets a confirmation email.
 
-```
-VITE_FORM_ENDPOINT=https://your-endpoint
-```
+Set it up once:
 
-The form then sends `{ name, email, subject, message }` as JSON.
+1. Create an EmailJS account and add an **Email Service** connected to the mailbox that should receive
+   messages (for example Gmail). Note its **Service ID**.
+2. Create two **Email Templates**. Both can use `{{name}}`, `{{email}}`, `{{subject}}` and `{{message}}`.
+   - *Message to you*: To Email = your own address, Reply To = `{{email}}`,
+     subject e.g. `Portfolio: {{subject}}`, body with `{{name}}`, `{{email}}` and `{{message}}`.
+   - *Confirmation*: To Email = `{{email}}`, subject e.g. `I received your message`,
+     body e.g. `Hi {{name}}, thanks for reaching out. I have received your message and will reply soon.`
+3. Copy `.env.example` to `.env.local` and fill in the Service ID, both Template IDs and your
+   **Public Key** (EmailJS → Account). Restart `npm run dev`.
+
+These values are public identifiers, not secrets; your email address stays in your EmailJS account and
+is not in the site's code. In EmailJS → Account → Security you can restrict sending to your site's
+domain. If the values are not set, submitting opens the visitor's mail app with the message pre-filled.
 
 ## Project structure
 
@@ -145,6 +155,6 @@ Useful tuning points:
 ## Deploying
 
 `npm run build` outputs a static site to `dist/`. Host it on any static host (Vercel, Netlify,
-GitHub Pages, Cloudflare Pages). Set `VITE_FORM_ENDPOINT` in the host's environment settings if you use
-a form backend. Before deploying, replace the placeholders listed above and update the Open Graph image
+GitHub Pages, Cloudflare Pages). Set the four `VITE_EMAILJS_*` values in the host's environment settings so the
+contact form works there too. Before deploying, replace the placeholders listed above and update the Open Graph image
 at `public/og.svg` if you want a custom share preview.

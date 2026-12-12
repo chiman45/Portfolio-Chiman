@@ -1,8 +1,13 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Optional form backend (Formspree, Web3Forms, your own API). POST JSON. */
-  readonly VITE_FORM_ENDPOINT?: string
+  /** EmailJS settings for the contact form (all from the EmailJS dashboard; none of them are secret). */
+  readonly VITE_EMAILJS_SERVICE_ID?: string
+  readonly VITE_EMAILJS_PUBLIC_KEY?: string
+  /** Template that emails the message to the site owner. */
+  readonly VITE_EMAILJS_TEMPLATE_ID?: string
+  /** Template that emails a confirmation back to the sender. */
+  readonly VITE_EMAILJS_REPLY_TEMPLATE_ID?: string
 }
 
 interface ImportMeta {

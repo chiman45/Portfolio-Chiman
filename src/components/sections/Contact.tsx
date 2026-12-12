@@ -24,28 +24,49 @@ function ContactForm() {
     const data = Object.fromEntries(new FormData(form)) as Record<string, string>
     if (data.company) return // honeypot
 
-    const endpoint = import.meta.env.VITE_FORM_ENDPOINT
-    if (!endpoint) {
-      // No backend configured: hand the message to the visitor's mail client.
+    // EmailJS settings. With them set, the message is emailed to the site owner and a confirmation
+    // email goes back to the sender. Without them, fall back to the visitor's mail client.
+    const env = import.meta.env
+    const service = env.VITE_EMAILJS_SERVICE_ID
+    const key = env.VITE_EMAILJS_PUBLIC_KEY
+    const template = env.VITE_EMAILJS_TEMPLATE_ID
+    if (!service || !key || !template) {
       const body = `${data.message}\n\n— ${data.name} (${data.email})`
       window.location.href = `mailto:${site.email}?subject=${encodeURIComponent(data.subject)}&body=${encodeURIComponent(body)}`
       setStatus({ kind: 'mail', message: 'Opening your mail app to send this message.' })
       return
     }
 
-    setStatus({ kind: 'sending' })
-    try {
-      const res = await fetch(endpoint, {
+    /** Sends one EmailJS template; the fields below are available in the template as {{name}} etc. */
+    const send = async (templateId: string) => {
+      const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name: data.name, email: data.email, subject: data.subject, message: data.message }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: service,
+          template_id: templateId,
+          user_id: key,
+          template_params: { name: data.name, email: data.email, subject: data.subject, message: data.message },
+        }),
       })
       if (!res.ok) throw new Error(String(res.status))
-      form.reset()
-      setStatus({ kind: 'sent', message: 'Transmission received. I will get back to you soon.' })
-    } catch {
-      setStatus({ kind: 'error', message: `Could not send. Email me directly at ${site.email}.` })
     }
+
+    setStatus({ kind: 'sending' })
+    try {
+      await send(template) // the message itself, to the site owner
+    } catch {
+      setStatus({ kind: 'error', message: 'Could not send. Please try again, or use the Email me button above.' })
+      return
+    }
+    // confirmation back to the sender; the message has already arrived, so a failure here is not an error
+    const reply = env.VITE_EMAILJS_REPLY_TEMPLATE_ID
+    const confirmed = reply ? await send(reply).then(() => true, () => false) : false
+    form.reset()
+    setStatus({
+      kind: 'sent',
+      message: confirmed ? 'Message sent. A confirmation is on its way to your inbox.' : 'Message sent. I will get back to you soon.',
+    })
   }
 
   return (
